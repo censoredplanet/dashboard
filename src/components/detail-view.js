@@ -11,7 +11,6 @@ export function createDetailOpener(deps) {
     PX_PADDING,
     events,
     formatImpact,
-    softBreakLongTokens,
     detailSection,
     startDate,
     endDate,
@@ -302,12 +301,40 @@ export function createDetailOpener(deps) {
           const impactLabels = ['Low', 'Moderate', 'High', 'Severe'];
           const impactLevel = impactLabels[d.impactQuartile ?? 0];
           const impactScore = d.title || '—';
-          summaryBody.innerHTML = `
-          <div><strong>Date: </strong>${d.dateLabel}</div>
-          <div><strong>Impact score:</strong> ${impactScore}</div>
-          <div><strong>Level:</strong> ${impactLevel}</div>
-          <div><strong>Context:</strong> ${d.description && d.description.length > 0 ? d.description : 'No additional explanation.'}</div>
-        `;
+          summaryBody.replaceChildren();
+          const fields = [
+            ['Date', d.dateLabel],
+            ['Impact score', impactScore],
+            ['Level', impactLevel],
+            ['Title', d.eventTitle],
+            ['Context', d.description],
+            ['Category', d.category],
+            ['Cause', d.cause],
+            ['Government justification', d.justification],
+            ['Affected services', d.affectedServices?.join(', ')],
+          ];
+          for (const [label, value] of fields) {
+            if (value)
+              summaryBody.append(
+                html`<div><strong>${label}: </strong>${value}</div>`,
+              );
+          }
+          for (const source of d.sources ?? []) {
+            const { name, url } = source;
+            const label = name || url;
+            if (!label) continue;
+            if (typeof url === 'string' && /^https?:\/\/\S+$/i.test(url)) {
+              summaryBody.append(
+                html`<div>
+                  <a href=${url} target="_blank" rel="noopener noreferrer"
+                    >${label}</a
+                  >
+                </div>`,
+              );
+            } else {
+              summaryBody.append(html`<div>${label}</div>`);
+            }
+          }
         }
         updateEventUrl(d);
       });
@@ -645,7 +672,13 @@ export function createDetailOpener(deps) {
           who: d.reportedBy || '',
           impact: nImpact,
           impactQuartile: q,
-          description: softBreakLongTokens(d.description || 'unknown', 16),
+          description: d.description || '',
+          eventTitle: d.title,
+          category: d.category,
+          cause: d.cause,
+          justification: d.justification,
+          affectedServices: d.affectedServices,
+          sources: d.sources,
           __matchKey: d.startDate
             ? String(d.startDate)
             : d.peak
