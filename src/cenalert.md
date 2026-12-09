@@ -500,15 +500,12 @@ const formatImpact = new Intl.NumberFormat("de-AT", {
   useGrouping: false,
 }).format;
 
-const softBreakLongTokens = (s, every = 16) =>
-  String(s).replace(new RegExp(`(\\S{${every}})(?=\\S)`, "g"), "$1 ");
-
 const detailSection = html`<div class="card detail-view modern-card"></div>`;
 
 const openDetail = createDetailOpener({
   html, d3, Plot, resize,
   DAY, PX_PADDING,
-  events, formatImpact, softBreakLongTokens,
+  events, formatImpact,
   detailSection, formatDMYdots, logoUrl
 });
 

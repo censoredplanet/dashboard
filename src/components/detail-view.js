@@ -11,7 +11,6 @@ export function createDetailOpener(deps) {
     PX_PADDING,
     events,
     formatImpact,
-    softBreakLongTokens,
     detailSection,
     startDate,
     endDate,
@@ -302,12 +301,70 @@ export function createDetailOpener(deps) {
           const impactLabels = ['Low', 'Moderate', 'High', 'Severe'];
           const impactLevel = impactLabels[d.impactQuartile ?? 0];
           const impactScore = d.title || '—';
-          summaryBody.innerHTML = `
-          <div><strong>Date: </strong>${d.dateLabel}</div>
-          <div><strong>Impact score:</strong> ${impactScore}</div>
-          <div><strong>Level:</strong> ${impactLevel}</div>
-          <div><strong>Context:</strong> ${d.description && d.description.length > 0 ? d.description : 'No additional explanation.'}</div>
-        `;
+          summaryBody.replaceChildren();
+          const line = (label, value) =>
+            html`<div><strong>${label}: </strong>${value}</div>`;
+          summaryBody.append(
+            line('Date', d.dateLabel),
+            line('Impact score', impactScore),
+            line('Level', impactLevel),
+          );
+          // Labels often repeat their description as the cause or as an
+          // affected service, so each text is shown once.
+          const shown = new Set();
+          const isNew = (text) => {
+            const key = String(text ?? '')
+              .trim()
+              .replace(/\s+/g, ' ')
+              .toLowerCase();
+            if (!key || shown.has(key)) return false;
+            shown.add(key);
+            return true;
+          };
+          for (const [label, value] of [
+            ['Title', d.eventTitle],
+            ['Context', d.description],
+            ['Category', d.category],
+            ['Cause', d.cause],
+            ['Government justification', d.justification],
+          ]) {
+            if (isNew(value)) summaryBody.append(line(label, value));
+          }
+          const services = (d.affectedServices ?? []).filter((s) => isNew(s));
+          if (services.length)
+            summaryBody.append(line('Affected services', services.join(', ')));
+          // Source names are mostly placeholders ("CenAlert", "Other", file
+          // names), and one source can hold several links. So every link is
+          // listed once, named after its website.
+          const links = [];
+          const hrefs = new Set();
+          for (const { url } of d.sources ?? []) {
+            for (const [match] of String(url ?? '').matchAll(
+              /https?:\/\/[^\s;]+/gi,
+            )) {
+              const href = match.replace(/[.,)]+$/, '');
+              let site;
+              try {
+                site = new URL(href).hostname.replace(/^www\./, '');
+              } catch {
+                continue;
+              }
+              if (hrefs.has(href)) continue;
+              hrefs.add(href);
+              links.push(
+                html`<a href=${href} target="_blank" rel="noopener noreferrer"
+                  >${site}</a
+                >`,
+              );
+            }
+          }
+          if (links.length)
+            summaryBody.append(
+              line(
+                'Sources',
+                links.flatMap((link, i) => (i ? [', ', link] : [link])),
+              ),
+            );
         }
         updateEventUrl(d);
       });
@@ -645,7 +702,13 @@ export function createDetailOpener(deps) {
           who: d.reportedBy || '',
           impact: nImpact,
           impactQuartile: q,
-          description: softBreakLongTokens(d.description || 'unknown', 16),
+          description: d.description || '',
+          eventTitle: d.title,
+          category: d.category,
+          cause: d.cause,
+          justification: d.justification,
+          affectedServices: d.affectedServices,
+          sources: d.sources,
           __matchKey: d.startDate
             ? String(d.startDate)
             : d.peak

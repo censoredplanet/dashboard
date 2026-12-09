@@ -23,8 +23,17 @@ export async function fetchCenalertEvents({ country, range } = {}) {
         endDate
         peak
         impact
-        description: cause
         reportedBy
+        title
+        description
+        category
+        cause
+        justification
+        affectedServices
+        sources {
+          name
+          url
+        }
       }
     }
   `;
