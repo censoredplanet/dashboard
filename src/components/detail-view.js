@@ -302,39 +302,69 @@ export function createDetailOpener(deps) {
           const impactLevel = impactLabels[d.impactQuartile ?? 0];
           const impactScore = d.title || '—';
           summaryBody.replaceChildren();
-          const fields = [
-            ['Date', d.dateLabel],
-            ['Impact score', impactScore],
-            ['Level', impactLevel],
+          const line = (label, value) =>
+            html`<div><strong>${label}: </strong>${value}</div>`;
+          summaryBody.append(
+            line('Date', d.dateLabel),
+            line('Impact score', impactScore),
+            line('Level', impactLevel),
+          );
+          // Labels often repeat their description as the cause or as an
+          // affected service, so each text is shown once.
+          const shown = new Set();
+          const isNew = (text) => {
+            const key = String(text ?? '')
+              .trim()
+              .replace(/\s+/g, ' ')
+              .toLowerCase();
+            if (!key || shown.has(key)) return false;
+            shown.add(key);
+            return true;
+          };
+          for (const [label, value] of [
             ['Title', d.eventTitle],
             ['Context', d.description],
             ['Category', d.category],
             ['Cause', d.cause],
             ['Government justification', d.justification],
-            ['Affected services', d.affectedServices?.join(', ')],
-          ];
-          for (const [label, value] of fields) {
-            if (value)
-              summaryBody.append(
-                html`<div><strong>${label}: </strong>${value}</div>`,
-              );
+          ]) {
+            if (isNew(value)) summaryBody.append(line(label, value));
           }
-          for (const source of d.sources ?? []) {
-            const { name, url } = source;
-            const label = name || url;
-            if (!label) continue;
-            if (typeof url === 'string' && /^https?:\/\/\S+$/i.test(url)) {
-              summaryBody.append(
-                html`<div>
-                  <a href=${url} target="_blank" rel="noopener noreferrer"
-                    >${label}</a
-                  >
-                </div>`,
+          const services = (d.affectedServices ?? []).filter((s) => isNew(s));
+          if (services.length)
+            summaryBody.append(line('Affected services', services.join(', ')));
+          // Source names are mostly placeholders ("CenAlert", "Other", file
+          // names), and one source can hold several links. So every link is
+          // listed once, named after its website.
+          const links = [];
+          const hrefs = new Set();
+          for (const { url } of d.sources ?? []) {
+            for (const [match] of String(url ?? '').matchAll(
+              /https?:\/\/[^\s;]+/gi,
+            )) {
+              const href = match.replace(/[.,)]+$/, '');
+              let site;
+              try {
+                site = new URL(href).hostname.replace(/^www\./, '');
+              } catch {
+                continue;
+              }
+              if (hrefs.has(href)) continue;
+              hrefs.add(href);
+              links.push(
+                html`<a href=${href} target="_blank" rel="noopener noreferrer"
+                  >${site}</a
+                >`,
               );
-            } else {
-              summaryBody.append(html`<div>${label}</div>`);
             }
           }
+          if (links.length)
+            summaryBody.append(
+              line(
+                'Sources',
+                links.flatMap((link, i) => (i ? [', ', link] : [link])),
+              ),
+            );
         }
         updateEventUrl(d);
       });
