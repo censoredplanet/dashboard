@@ -34,6 +34,7 @@ export async function fetchCenalertEvents({ country, range } = {}) {
           name
           url
         }
+        labelMatched
       }
     }
   `;
