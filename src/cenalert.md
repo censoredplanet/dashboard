@@ -265,8 +265,12 @@ if (urlEvent) {
   if (matched) selectedEventKey = matched.__matchKey || matched.dateLabel || matched.startDate;
 }
 
+// Without an event in the URL, open the newest one. The API lists events oldest
+// first. If the newest lies outside the date range, the list opens its own first
+// (newest) card instead.
 if (!selectedEventKey && events.length > 0) {
-  selectedEventKey = events[0].__matchKey || events[0].dateLabel || events[0].startDate;
+  const newest = d3.greatest(events, (ev) => ev.startDate);
+  selectedEventKey = newest.__matchKey || newest.dateLabel || newest.startDate;
 }
 
 showCountryDetail(countryCode, countryInput.value, selectedEventKey, { scrollIntoView: false });
@@ -468,40 +472,15 @@ if (!window._tableTooltipBound) {
   });
 }
 
-countryInput.addEventListener("change", async () => {
-  const country = countryInput.value;
-  const newCode = countryNameToCode[country];
-
-  updateURL({ country: newCode }, true);
-
-  const range = dateRangeInput?.value?.value;
-  const newEvents = await fetchCenalertEvents({ country: newCode, range });
-
-  const hasEvents = Array.isArray(newEvents) && newEvents.length > 0;
-  if (hasEvents) {
-    const first = newEvents[0];
-    const firstKey = first.__matchKey || first.dateLabel || null;
-    if (firstKey) {
-      updateURL(
-        { country: newCode, ...(range ? { range } : {}), event: firstKey },
-        false,
-      );
-      showCountryDetail(newCode, country, firstKey, { scrollIntoView: false });
-      return;
-    }
-  }
-
-  updateURL({ country: newCode, ...(range ? { range } : {}) }, true);
-  showCountryDetail(newCode, country, null, { scrollIntoView: false });
-  renderSearchVolumePlot();
+// The handlers only keep the URL in step. The cells that read these inputs fetch
+// the data and redraw the chart and the events on their own, so fetching events
+// here again would only duplicate that work.
+countryInput.addEventListener("change", () => {
+  updateURL({ country: countryNameToCode[countryInput.value] }, true);
 });
 
-dateRangeInput.addEventListener("change", async () => {
+dateRangeInput.addEventListener("change", () => {
   const range = dateRangeInput.value.value;
-  const country = countryInput.value;
-  const newCode = countryNameToCode[country];
-  const scrollY = window.scrollY;
-
   updateURL(
     range === "custom"
       ? {
@@ -512,24 +491,6 @@ dateRangeInput.addEventListener("change", async () => {
       : { range, start: null, end: null },
     true,
   );
-
-  const newEvents = await fetchCenalertEvents({ country: newCode, range });
-
-  const hasEvents = Array.isArray(newEvents) && newEvents.length > 0;
-  if (hasEvents) {
-    const first = newEvents[0];
-    const firstKey = first.__matchKey || first.dateLabel || null;
-    if (firstKey) {
-      updateURL({ country: newCode, range, event: firstKey }, false);
-      
-      showCountryDetail(newCode, country, firstKey, { scrollIntoView: false });
-      return;
-    }
-  }
-
-  updateURL({ country: newCode, range }, true);
-  showCountryDetail(newCode, country, null, { scrollIntoView: false });
-  renderSearchVolumePlot();
 });
 
 ```
